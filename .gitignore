@@ -1,0 +1,22 @@
+# ---- 个人财务数据（隐私，禁止提交/推送）----
+26.9/
+2025-9账单/
+out/
+
+# ---- Python 缓存与测试产物 ----
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- 本地工具与 IDE ----
+.arts/
+.codeartsdoer/
+.security/
+.idea/
+.vscode/
+
+# ---- 系统文件 ----
+Thumbs.db
+.DS_Store

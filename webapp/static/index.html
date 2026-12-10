@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记账账单系统</title>
+<meta name="description" content="把微信 / 支付宝账单流水归一化、分类、审计并导出为记账账单工作簿">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<!-- 首屏无闪烁：必须在样式表之前同步读出主题选择并写到 html[data-theme]。
+     支持 浅色 / 深色 / 跟随系统（prefers-color-scheme 回落）。本脚本刻意内联，无外部依赖。 -->
+<script>
+(function () {
+  var KEY = 'acct.theme';
+  var mode = 'light';
+  try { mode = localStorage.getItem(KEY) || 'auto'; } catch (e) { mode = 'auto'; }
+  if (mode !== 'light' && mode !== 'dark' && mode !== 'auto') mode = 'auto';
+  var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia
+    && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme-mode', mode);
+})();
+</script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<!-- 启动遮罩：覆盖层，不隐藏任何内容且永不拦截交互（pointer-events:none）。
+     JS 淡出（内联样式）；JS 失效时 CSS 1s 后用 visibility 兜底揭幕。 -->
+<div id="splash" class="splash" role="status" aria-label="正在加载记账账单系统">
+  <div class="splash-badge"><img src="/static/favicon.svg" alt="" width="56" height="56"></div>
+  <div class="splash-title">记账账单系统</div>
+  <div class="splash-bar"><span></span></div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="/static/favicon.svg" alt="记账账单系统" width="34" height="34">
+    <div>
+      <h1>记账账单系统</h1>
+      <p class="sub">选择账单 → 参数与分类 → 结果与导出</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="health-badge" class="badge" role="status">连接中…</span>
+    <!-- 深色模式三态切换：浅色 / 深色 / 跟随系统。指示器由 JS 滑动。 -->
+    <div id="theme-toggle" class="seg" role="radiogroup" aria-label="主题模式">
+      <span class="seg-indicator" aria-hidden="true"></span>
+      <button type="button" class="seg-btn" data-theme-mode="light" role="radio" aria-checked="false" aria-label="浅色模式">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 4.6a1 1 0 0 1 1 1V7a1 1 0 1 1-2 0V5.6a1 1 0 0 1 1-1Zm0 10.1a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4Zm0 1.8a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0 1.4a1 1 0 0 1 1 1v1.4a1 1 0 1 1-2 0v-1.4a1 1 0 0 1 1-1Zm7.4-6.5a1 1 0 0 1 1 1 1 1 0 0 1-1 1h-1.4a1 1 0 0 1 0-2h1.4ZM6 12a1 1 0 0 1-1 1H3.6a1 1 0 0 1 0-2H5a1 1 0 0 1 1 1Zm11.3-6.3a1 1 0 0 1 1.4 1.4l-1 1a1 1 0 1 1-1.4-1.4l1-1ZM6.7 17.3a1 1 0 0 1 1.4 1.4l-1 1a1 1 0 1 1-1.4-1.4l1-1Zm10.6 2.4a1 1 0 0 1-1.4-1.4l1-1a1 1 0 1 1 1.4 1.4l-1 1ZM6.7 6.7a1 1 0 0 1-1.4-1.4l1-1a1 1 0 0 1 1.4 1.4l-1 1Z"/></svg>
+        <span>浅色</span>
+      </button>
+      <button type="button" class="seg-btn" data-theme-mode="dark" role="radio" aria-checked="false" aria-label="深色模式">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.4 14.6A8.4 8.4 0 0 1 9.4 3.6 8.4 8.4 0 1 0 20.4 14.6Z"/></svg>
+        <span>深色</span>
+      </button>
+      <button type="button" class="seg-btn" data-theme-mode="auto" role="radio" aria-checked="true" aria-label="跟随系统主题">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 2v8h14V6H5Zm4.5 11h5a1 1 0 0 1 0 2h-5a1 1 0 0 1 0-2Z"/></svg>
+        <span>系统</span>
+      </button>
+    </div>
+    <button id="settings-btn" type="button" class="ghost small" aria-label="打开设置" aria-haspopup="dialog">设置</button>
+  </div>
+</header>
+
+<main>
+  <!-- ① 选择 / 上传账单源文件 -->
+  <section class="card fade-up" style="--fade-i:0" id="source-card" aria-labelledby="source-title">
+    <div class="card-head">
+      <span class="step" aria-hidden="true">1</span>
+      <h2 id="source-title">选择账单源文件</h2>
+      <span class="spacer"></span>
+      <button id="refresh-sources" type="button" class="ghost small">刷新本地探测</button>
+    </div>
+    <label id="dropzone" class="dropzone" for="file-input">
+      <input id="file-input" type="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+      <strong>点击选择账单文件</strong>
+      <span>或把文件拖到这里（支持微信 xlsx 导出、支付宝 csv 导出）</span>
+      <span class="hint" id="picked-file">未选择文件</span>
+    </label>
+    <p class="hint" id="source-dir-hint"></p>
+    <ul id="source-list" class="src-list" aria-label="本地源文件探测结果"></ul>
+    <p class="hint" id="source-error"></p>
+    <div class="row end">
+      <button id="ingest-btn" type="button" class="primary">开始解析账单</button>
+    </div>
+    <div id="busy" class="busy-bar hidden" role="status" aria-live="polite">
+      <span class="busy-text">正在解析…</span>
+      <span class="busy-bar-track"><span class="busy-bar-fill"></span></span>
+    </div>
+  </section>
+
+  <!-- ② 参数 -->
+  <section class="card fade-up" style="--fade-i:1" id="options-card" aria-labelledby="options-title">
+    <div class="card-head">
+      <span class="step" aria-hidden="true">2</span>
+      <h2 id="options-title">参数</h2>
+    </div>
+    <div class="row">
+      <label class="field" for="start-date"><span>起始日期</span>
+        <input id="start-date" type="date" aria-label="起始日期">
+      </label>
+      <label class="field" for="end-date"><span>截止日期</span>
+        <input id="end-date" type="date" aria-label="截止日期">
+      </label>
+      <label class="field" for="freq"><span>汇总粒度</span>
+        <select id="freq" aria-label="汇总粒度">
+          <option value="day">按天</option>
+          <option value="month" selected>按月</option>
+          <option value="year">按年</option>
+        </select>
+      </label>
+      <label class="field" for="fmt"><span>输出格式</span>
+        <select id="fmt" aria-label="输出格式">
+          <option value="xlsx" selected>Excel 工作簿（xlsx）</option>
+          <option value="csv">CSV</option>
+        </select>
+      </label>
+      <label class="field" for="layout"><span>CSV 布局</span>
+        <select id="layout" aria-label="CSV 布局">
+          <option value="long" selected>单文件长表</option>
+          <option value="zip">多文件 zip</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label class="field grow" for="taxonomy-view"><span>分类体系（只读，编辑请在设置抽屉）</span>
+        <textarea id="taxonomy-view" rows="3" readonly aria-label="分类体系（只读）"></textarea>
+      </label>
+    </div>
+    <div id="taxonomy-chips" class="flags" aria-label="分类体系标签"></div>
+  </section>
+
+  <!-- ③ 结果与导出 -->
+  <section class="card fade-up" style="--fade-i:2" id="result-root" aria-labelledby="result-title">
+    <div class="card-head">
+      <span class="step" aria-hidden="true">3</span>
+      <h2 id="result-title">结果与导出</h2>
+      <span class="spacer"></span>
+      <span id="run-badge" class="badge">尚未运行</span>
+    </div>
+    <div id="empty-state">
+      <p class="hint">还没有结果：先在第 1 步选择账单源文件并解析。</p>
+    </div>
+
+    <div id="audit-section" class="hidden rev-block">
+      <div id="audit-summary" class="grid-stats"></div>
+      <div id="audit-reconcile" class="table-wrap"></div>
+      <div id="audit-findings"></div>
+    </div>
+
+    <div id="category-section" class="hidden rev-block">
+      <h3>分类合计（支出）</h3>
+      <div id="category-bars" class="bars"></div>
+      <div id="category-table" class="table-wrap"></div>
+    </div>
+
+    <div id="period-section" class="hidden rev-block">
+      <h3>期间汇总</h3>
+      <div id="period-table" class="table-wrap"></div>
+    </div>
+
+    <div id="txn-section" class="hidden rev-block">
+      <h3>明细</h3>
+      <div id="txn-table" class="table-wrap"></div>
+    </div>
+
+    <div id="export-section" class="hidden rev-block">
+      <h3>导出</h3>
+      <div class="row">
+        <button id="export-btn" type="button" class="primary">按当前参数导出</button>
+        <span id="export-status" class="hint"></span>
+      </div>
+      <div id="export-downloads" class="flags"></div>
+    </div>
+  </section>
+
+  <!-- 运行记录 -->
+  <section class="card fade-up" style="--fade-i:3" id="history-card" aria-labelledby="history-title">
+    <div class="card-head">
+      <span class="step" aria-hidden="true">4</span>
+      <h2 id="history-title">运行记录</h2>
+      <span class="spacer"></span>
+      <button id="refresh-runs" type="button" class="ghost small">刷新</button>
+    </div>
+    <div id="runs-list"></div>
+    <p class="hint" id="runs-error"></p>
+  </section>
+</main>
+
+<footer class="footer">
+  零第三方依赖 · 标准库 http.server · 原生 HTML/CSS/JS（无 CDN、无构建步骤）
+</footer>
+
+<!-- 设置抽屉：只需要 主题 / 默认粒度 / 默认格式 / 默认起始日期 / 分类体系 -->
+<div id="settings-panel" class="drawer" role="dialog" aria-modal="true" aria-label="设置" aria-hidden="true">
+  <div class="drawer-card">
+    <div class="drawer-head">
+      <h2>设置</h2>
+      <span class="spacer"></span>
+      <button id="settings-close" type="button" class="ghost small" aria-label="关闭设置">关闭</button>
+    </div>
+    <div class="drawer-body">
+      <label class="field" for="set-theme"><span>主题</span>
+        <select id="set-theme" aria-label="主题">
+          <option value="auto">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+      <label class="field" for="set-freq"><span>默认粒度</span>
+        <select id="set-freq" aria-label="默认粒度">
+          <option value="day">按天</option>
+          <option value="month">按月</option>
+          <option value="year">按年</option>
+        </select>
+      </label>
+      <label class="field" for="set-fmt"><span>默认格式</span>
+        <select id="set-fmt" aria-label="默认格式">
+          <option value="xlsx">Excel 工作簿（xlsx）</option>
+          <option value="csv">CSV</option>
+        </select>
+      </label>
+      <label class="field" for="set-start"><span>默认起始日期</span>
+        <input id="set-start" type="date" aria-label="默认起始日期">
+      </label>
+      <label class="field" for="set-taxonomy"><span>分类体系（每行一个分类）</span>
+        <textarea id="set-taxonomy" rows="6" aria-label="分类体系"></textarea>
+      </label>
+      <div class="rules-block">
+        <span class="field-label">分类规则</span>
+        <p class="hint">明细表不再逐行显示分类依据；需要时在这里按需查看规则库
+          （逐笔理由保留在导出文件的「明细」sheet「分类理由」列）。</p>
+        <button id="view-rules-btn" type="button" class="ghost small">查看分类规则</button>
+        <div id="rules-view" class="rules-view hidden" aria-live="polite"></div>
+      </div>
+      <p class="hint" id="settings-status"></p>
+      <p class="hint">本工具<strong>只在本地运行</strong>：所有解析、分类、审计与导出都在本机完成，不联网、不上传，
+        也没有任何需要填写 API Key / 模型地址的功能（在线模型能力已移除）。</p>
+    </div>
+    <div class="drawer-foot">
+      <button id="settings-reset" type="button" class="ghost">恢复默认</button>
+      <span class="spacer"></span>
+      <button id="settings-save" type="button" class="primary">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

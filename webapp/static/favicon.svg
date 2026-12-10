@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="记账账单">
+  <title>记账账单</title>
+  <rect x="6" y="6" width="52" height="52" rx="14" fill="#4f46e5"/>
+  <rect x="15" y="14" width="34" height="36" rx="5" fill="#f8fafc"/>
+  <path d="M15 22h34" stroke="#cbd5e1" stroke-width="2"/>
+  <path d="M22 30h20" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M22 36h20" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M22 42h12" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="43.5" cy="44.5" r="10.5" fill="#0ea5e9" stroke="#f8fafc" stroke-width="2.5"/>
+  <path d="M38.8 41.2l4.7 4.4 4.7-4.4M43.5 45.4v6.6M40.4 48.6h6.2M40.4 51.2h6.2"
+        stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+</svg>
